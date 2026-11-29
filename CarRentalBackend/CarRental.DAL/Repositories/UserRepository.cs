@@ -1,6 +1,7 @@
 ﻿using CarRental.DAL.Context;
 using CarRental.DAL.Interfaces;
 using CarRental.Models.Entities;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace CarRental.DAL.Repositories
@@ -32,31 +33,29 @@ namespace CarRental.DAL.Repositories
                 .FirstOrDefaultAsync(u => u.Email == email);
         }
 
-        // Kiểm tra email đã được sử dụng hay chưa.
-        public async Task<bool> EmailExistsAsync(string email)
-        {
-            return await _context.Users
-                .AnyAsync(u => u.Email == email);
-        }
+        public Task<bool> IsBlacklistedAsync(string email, string phone) =>
+            _context.IsBlacklistedAsync(email, phone);
 
-        // Kiểm tra số điện thoại đã được sử dụng hay chưa.
-        public async Task<bool> PhoneExistsAsync(string phone)
+        public async Task CreateAsync(User user)
         {
-            return await _context.Users
-                .AnyAsync(u => u.Phone == phone);
-        }
+            await using var transaction = await _context.BeginUserIdentityTransactionAsync();
+            if (await IsBlacklistedAsync(user.Email, user.Phone))
+                throw new InvalidOperationException("Email hoặc số điện thoại đang bị chặn đăng ký.");
+            if (await _context.Users.AnyAsync(item => item.Email == user.Email))
+                throw new InvalidOperationException("Email đã được sử dụng.");
+            if (await _context.Users.AnyAsync(item => item.Phone == user.Phone))
+                throw new InvalidOperationException("Số điện thoại đã được sử dụng.");
 
-        // Thêm người dùng vào DbContext.
-        // Chưa ghi xuống database ở bước này.
-        public async Task AddAsync(User user)
-        {
-            await _context.Users.AddAsync(user);
-        }
-
-        // Ghi các thay đổi xuống SQL Server.
-        public async Task<int> SaveChangesAsync()
-        {
-            return await _context.SaveChangesAsync();
+            _context.Users.Add(user);
+            try
+            {
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch (DbUpdateException error) when (error.InnerException is SqlException { Number: 2601 or 2627 })
+            {
+                throw new InvalidOperationException("Email hoặc số điện thoại đã được sử dụng.", error);
+            }
         }
     }
 }

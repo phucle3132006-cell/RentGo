@@ -212,17 +212,8 @@ namespace CarRental.BLL.Services
             }
 
             if (request.IsReview)
-            {
-                if (role != UserRole.ADMIN)
-                    throw new UnauthorizedAccessException("Only an administrator can review orders.");
-
-                if ((target == RentalStatus.CANCELLED && (string.IsNullOrWhiteSpace(request.RejectionReason) ||
-                        request.RejectionReason.Length > 500)) ||
-                    (target == RentalStatus.CONFIRMED && request.RejectionReason != null) ||
-                    target is not (RentalStatus.CANCELLED or RentalStatus.CONFIRMED))
-                    throw new ArgumentException("A rejection requires a reason of 1–500 characters.");
-            }
-            else if (target is not (RentalStatus.CANCELLED or RentalStatus.RENTING or RentalStatus.COMPLETED))
+                throw new InvalidOperationException("Rental order review is no longer supported.");
+            if (target is not (RentalStatus.CANCELLED or RentalStatus.RENTING or RentalStatus.COMPLETED))
             {
                 throw new ArgumentException(
                     "This operation only accepts CANCELLED, RENTING, or COMPLETED.", nameof(request));
@@ -275,8 +266,6 @@ namespace CarRental.BLL.Services
 
             var (expectedDetailStatus, nextDetailStatus) = (order.Status, target) switch
             {
-                (RentalStatus.PENDING, RentalStatus.CONFIRMED) =>
-                    (RentalDetailStatus.RESERVED, RentalDetailStatus.RESERVED),
                 (RentalStatus.PENDING or RentalStatus.CONFIRMED, RentalStatus.CANCELLED) =>
                     (RentalDetailStatus.RESERVED, RentalDetailStatus.CANCELLED),
                 (RentalStatus.PAID, RentalStatus.RENTING) =>

@@ -5,6 +5,8 @@ namespace CarRental.BLL.Interfaces;
 
 public interface IPaymentService
 {
+    Task<RevenueReport> GetRevenueAsync(RevenueQuery query, CancellationToken cancellationToken);
+
     Task<(PaymentResponse Payment, bool Created)> CreateAsync(
         long orderId, long customerId, Guid key, CreatePaymentRequest request, CancellationToken cancellationToken);
 

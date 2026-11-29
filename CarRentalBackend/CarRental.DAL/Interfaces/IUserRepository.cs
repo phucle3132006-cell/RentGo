@@ -11,16 +11,8 @@ namespace CarRental.DAL.Interfaces
         // Tìm người dùng theo email.
         Task<User?> GetByEmailAsync(string email);
 
-        // Kiểm tra email đã tồn tại hay chưa.
-        Task<bool> EmailExistsAsync(string email);
+        Task<bool> IsBlacklistedAsync(string email, string phone);
 
-        // Kiểm tra số điện thoại đã tồn tại hay chưa.
-        Task<bool> PhoneExistsAsync(string phone);
-
-        // Thêm người dùng mới.
-        Task AddAsync(User user);
-
-        // Lưu các thay đổi xuống database.
-        Task<int> SaveChangesAsync();
+        Task CreateAsync(User user);
     }
 }
