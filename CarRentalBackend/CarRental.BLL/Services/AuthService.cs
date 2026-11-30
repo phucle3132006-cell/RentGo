@@ -58,20 +58,6 @@ namespace CarRental.BLL.Services
                     "Mật khẩu xác nhận không khớp.");
             }
 
-            // Kiểm tra email đã tồn tại.
-            if (await _userRepository.EmailExistsAsync(email))
-            {
-                throw new InvalidOperationException(
-                    "Email đã được sử dụng.");
-            }
-
-            // Kiểm tra số điện thoại đã tồn tại.
-            if (await _userRepository.PhoneExistsAsync(phone))
-            {
-                throw new InvalidOperationException(
-                    "Số điện thoại đã được sử dụng.");
-            }
-
             // Tạo đối tượng User.
             var user = new User
             {
@@ -92,11 +78,7 @@ namespace CarRental.BLL.Services
                     user,
                     request.Password);
 
-            // Thêm User vào DbContext.
-            await _userRepository.AddAsync(user);
-
-            // Lưu xuống SQL Server.
-            await _userRepository.SaveChangesAsync();
+            await _userRepository.CreateAsync(user);
 
             // Trả thông tin đăng ký, không trả mật khẩu.
             return new RegisterResponse
@@ -138,7 +120,8 @@ namespace CarRental.BLL.Services
             }
 
             // Không cho tài khoản bị khóa đăng nhập.
-            if (user.Status != UserStatus.ACTIVE)
+            if (user.Status != UserStatus.ACTIVE ||
+                (user.Role == UserRole.CUSTOMER && await _userRepository.IsBlacklistedAsync(user.Email, user.Phone)))
             {
                 return null;
             }

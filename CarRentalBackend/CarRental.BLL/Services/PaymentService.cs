@@ -9,7 +9,7 @@ using Microsoft.Data.SqlClient;
 
 namespace CarRental.BLL.Services;
 
-public sealed class PaymentService(
+public sealed partial class PaymentService(
     CarRentalDbContext context,
     IRentalOrderRepository orders,
     IPaymentRepository payments) : IPaymentService
@@ -56,7 +56,7 @@ public sealed class PaymentService(
             return (Map(existing), false);
         }
 
-        if (order.Status != RentalStatus.CONFIRMED ||
+        if (order.Status is not (RentalStatus.PENDING or RentalStatus.CONFIRMED) ||
             order.RentalOrderDetails.Any(detail => detail.Status != RentalDetailStatus.RESERVED))
         {
             throw new InvalidOperationException("The rental order is unavailable for payment.");
@@ -138,9 +138,9 @@ public sealed class PaymentService(
             return (Map(existing), false);
         }
 
-        if (order.Status != RentalStatus.CONFIRMED ||
+        if (order.Status is not (RentalStatus.PENDING or RentalStatus.CONFIRMED) ||
             order.RentalOrderDetails.Any(detail => detail.Status != RentalDetailStatus.RESERVED))
-            throw new InvalidOperationException("Only an approved rental order with reserved vehicles can be paid.");
+            throw new InvalidOperationException("Only an unpaid rental order with reserved vehicles can be paid.");
 
         if (request.Amount != order.TotalAmount)
             throw new ArgumentException("The received amount must match the order total.");
@@ -153,10 +153,13 @@ public sealed class PaymentService(
 
         var transfer = await context.Set<TransferRequest>().SingleOrDefaultAsync(
             item => item.OrderId == orderId && item.Status == "PENDING", cancellationToken);
-        if (request.TransferRequestId.HasValue &&
-            transfer?.Id != request.TransferRequestId.Value)
+        // A manual confirmation must correspond to a request submitted by the customer.
+        // Do this after the idempotency check so already successful retries still work.
+        if (transfer is null)
+            throw new InvalidOperationException("Khách hàng chưa gửi yêu cầu xác nhận thanh toán.");
+        if (request.TransferRequestId.HasValue && transfer.Id != request.TransferRequestId.Value)
             throw new InvalidOperationException("Yêu cầu xác nhận đã được xử lý hoặc không hợp lệ.");
-        if (transfer is not null && transfer.PaymentMethod != method.ToString())
+        if (transfer.PaymentMethod != method.ToString())
             throw new InvalidOperationException("Phương thức phải khớp với yêu cầu xác nhận đang chờ.");
 
         // Customer-created rows are unpaid intents. Close them once funds are manually verified.

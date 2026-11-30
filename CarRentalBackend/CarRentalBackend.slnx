@@ -3,4 +3,5 @@
   <Project Path="CarRental.BLL/CarRental.BLL.csproj" />
   <Project Path="CarRental.DAL/CarRental.DAL.csproj" />
   <Project Path="CarRental.Models/CarRental.Models.csproj" />
+  <Project Path="CarRental.Tests/CarRental.Tests.csproj" />
 </Solution>
